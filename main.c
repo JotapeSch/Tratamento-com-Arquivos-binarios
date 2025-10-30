@@ -51,13 +51,24 @@ void AbrirArquivo(FILE **arquivo, const char *modo_abertura, const *nome_arquivo
 }
 
 //Ryan
-long informar_qtd_registros(const char *nome_arquivo){
-    long quantidade = 0;
+long informar_qtd_registros(const char *nome_arquivo) {
     FILE *arquivo;
+    long quantidade = 0;
 
-    AbrirArquivo(&arquivo, "rb", ARQUIVO_DBF);
+    
+    AbrirArquivo(&arquivo, "rb", nome_arquivo);// Abre o arquivo para leitura
+
+    
+    fseek(arquivo, 0, SEEK_END); // Move o apontador para o final 
+
+
+    long tamanho = ftell(arquivo);// Pega o tamanho total do arquivo
+
+  
+    quantidade = tamanho / sizeof(CARRO);// Calcula a quantidade de registros com base no tamanho da struct CARRO
+
+   
     fclose(arquivo);
-
     return quantidade;
 }
 
@@ -65,9 +76,48 @@ long informar_qtd_registros(const char *nome_arquivo){
 void ordenar_e_armazenar(const char *dbf_file, const char *ord_file){
     FILE *arquivo;
     FILE *arquivo_armazenador;
-
+    CARRO c1, c2;
+    long qtd = 0;
     AbrirArquivo(&arquivo, "rb+", ARQUIVO_DBF); 
     AbrirArquivo(&arquivo_armazenador, "w+b", ARQUIVO_ORD);
+   
+    fseek(arquivo, 0, SEEK_END);// conta quantos registro existe
+    long tamanho = ftell(arquivo);
+    qtd = tamanho / sizeof(CARRO);
+
+    if (qtd == 0) {
+        printf("Nenhum registro encontrado em \"%s\"\n", ARQUIVO_DBF);
+        fclose(arquivo);
+        return;
+    }
+
+    rewind(arquivo);// Reabre para leitura e escrita a funcao rewind, e ordena no arq dbf direto
+
+    for (long i = 0; i < qtd - 1; i++) {// === Ordenacao simples
+        for (long j = 0; j < qtd - i - 1; j++) {
+            // Le dois registro seguidos
+            fseek(arquivo, j * sizeof(CARRO), SEEK_SET);
+            fread(&c1, sizeof(CARRO), 1, arquivo);
+            fread(&c2, sizeof(CARRO), 1, arquivo);
+
+            
+            if (strcmp(c1.placa, c2.placa) > 0) {// Compara as placa
+                // Troca as posicao
+                fseek(arquivo, j * sizeof(CARRO), SEEK_SET);
+                fwrite(&c2, sizeof(CARRO), 1, arquivo);
+                fwrite(&c1, sizeof(CARRO), 1, arquivo);
+            }
+        }
+    }
+
+    // Cria e copia os dados ordenados para o novo arquivo
+    AbrirArquivo(&arquivo_armazenador, "wb", ARQUIVO_ORD);
+    rewind(arquivo);
+
+    while (fread(&c1, sizeof(CARRO), 1, arquivo) == 1) {
+        fwrite(&c1, sizeof(CARRO), 1, arquivo_armazenador);
+    }
+
     fclose(arquivo_armazenador);
     fclose(arquivo); 
 }
@@ -143,11 +193,11 @@ int main (){
         switch (escolha)
         {
         case 1:
-            //informar_qtd_registros(const char *nome_arquivo) -- RYAN
+             informar_qtd_registros(ARQUIVO_DBF);
             break;
 
         case 2:
-            //ordenar_e_armazenar(const char *dbf_file, const char *ord_file) -- RYAN
+             ordenar_e_armazenar(ARQUIVO_DBF, ARQUIVO_ORD);
             break;
 
         case 3:
@@ -174,6 +224,10 @@ int main (){
             printf("Opcao Invalida\n");
             break;
         }
+    } while (escolha != 0);
+
+
+}
     } while (escolha != 0);
 
 
